@@ -1,0 +1,24 @@
+name: Tesla partner registration (one-time)
+on:
+  workflow_dispatch:
+jobs:
+  register:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get partner token and register domain
+        env:
+          TESLA_CLIENT_SECRET: ${{ secrets.TESLA_CLIENT_SECRET }}
+        run: |
+          TOKEN=$(curl -sf -X POST https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token \
+            -H 'Content-Type: application/x-www-form-urlencoded' \
+            --data-urlencode 'grant_type=client_credentials' \
+            --data-urlencode 'client_id=0087392b-dd20-40f3-b70d-7e3fd20d21bf' \
+            --data-urlencode "client_secret=$TESLA_CLIENT_SECRET" \
+            --data-urlencode 'scope=openid vehicle_device_data vehicle_location vehicle_cmds' \
+            --data-urlencode 'audience=https://fleet-api.prd.na.vn.cloud.tesla.com' | jq -r .access_token)
+          test -n "$TOKEN" && test "$TOKEN" != "null" || { echo "partner token failed"; exit 1; }
+          echo "partner token OK"
+          curl -s -w '\nHTTP %{http_code}\n' -X POST https://fleet-api.prd.na.vn.cloud.tesla.com/api/1/partner_accounts \
+            -H "Authorization: Bearer $TOKEN" \
+            -H 'Content-Type: application/json' \
+            -d '{"domain":"chris0wnz.github.io"}'
